@@ -4,7 +4,7 @@
 
 An interactive historical map of the Spring and Autumn period (770–476 BC): the territories of the states at 46 points in time (opening with 772 BC, the year before Western Zhou fell); 60 states (Zhou, Jin, Chu, Qi, Qin, Lu, Song, Wey, Zheng, Chen, Cai, Cao, Xu, Yan, Wu and Yue, and lesser states such as Guo, Yu, Xing, Ji, Ju, Zhu, Qunshu and Xu) and 7 Rong and Di tribal peoples (Red Di, White Di, Mountain Rong, Western Rong, Rong of the Yi and Luo, Dali Rong, Huai Yi); ancient and modern names for more than 200 capitals, cities, towns and passes; and battles, covenants and cultural events, the Fangcheng wall of Chu and the Long Wall of Qi, canals, mountains and rivers, and the neighbouring peoples. The interface is bilingual: switch with the "中 | EN" control at the top right of the map.
 
-The map runs straight into the [Warring States map](https://jackyijun.github.io/zhanguo-map/): the two share the same ownership points and the same travel-cost grid, so the last node here (476 BC) and the first Warring States node (475 BC) have pixel-identical territories and colours.
+This repository is the old version of the page. Since December 2026 its territories, entries, place ownership histories and English are the same as those of the Spring and Autumn volume in the single repository [lidai-yutu](https://github.com/Jackyijun/lidai-yutu) (new version: https://jackyijun.github.io/lidai-yutu/chunqiu/): the territories are taken directly from the results of the unified territory engine there, while the interface and colours remain this repository's own, with no terrain shading. In the new version the Spring and Autumn and Warring States volumes join seamlessly; this repository and the old [Warring States map](https://jackyijun.github.io/zhanguo-map/) are no longer pixel-identical at 476 / 475 BC (see section 5, part 4).
 
 ---
 
@@ -12,7 +12,7 @@ The map runs straight into the [Warring States map](https://jackyijun.github.io/
 
 Double-click **`docs/index.html`** and open it in any modern browser (Chrome, Edge, Safari, Firefox).
 
-The file is about 1 MB, with all data, styles and scripts embedded: it needs no network, no server and no external libraries. You can copy it to a USB stick, send it to someone, or put it on your own website.
+The file is about 1.7 MB, with all data, styles and scripts embedded: it needs no network, no server and no external libraries. You can copy it to a USB stick, send it to someone, or put it on your own website.
 
 ---
 
@@ -24,7 +24,7 @@ https://jackyijun.github.io/chunqiu-map/
 
 ## 3. Build locally
 
-You only need to rebuild after changing the historical content (`content/`) or the parameters (`src/config.py`). **Python 3.9 or later** is required.
+You only need to rebuild after changing the colours or the interface, or after syncing content from the single repository. **Python 3.9 or later** is required.
 
 **macOS / Linux**
 
@@ -46,15 +46,16 @@ pip install -r requirements.txt
 python run.py --open
 ```
 
-A full build takes about a minute and then opens the newly built `docs/index.html` in your browser.
+A full build takes a few seconds (territories are not computed in this repository) and then opens the newly built `docs/index.html` in your browser.
 
 | Command | What it does |
 |---|---|
-| `python run.py` | Download the base map if missing → compute territories → assemble the HTML |
+| `python run.py` | Download the base map if missing → read in the territories and derive each place's ownership history → assemble the HTML |
+| `python tools/sync.py ../lidai-yutu` | Sync content and territories from the Spring and Autumn volume in the single repository (see section 5), then run `python run.py` |
 | `python run.py --html` | Reassemble the HTML only (when you changed only `src/template.html`, text in `content/features.py`, or the English in `content/en/`; under a second) |
 | `python run.py --draft` | Build even when English translations are missing or out of date (missing ones temporarily show the Chinese); for previews only. Without it the build stops and lists what is missing |
 | `python run.py --open` | Open the result in a browser after building |
-| `python run.py --preview -632,-546` | Also draw rough territory sketches for these nodes to `build/preview.png`, to check the ownership data |
+| `python run.py --preview -632,-546` | Also draw rough territory sketches for these nodes to `build/preview.png` |
 | `python tools/preview.py -632 110,119,32,38` | Draw sketches only, optionally for a given extent (west,east,south,north) |
 
 The base map data (`geodata/ne/`, about 23 MB) ships with the project, so it builds offline. If you delete it, `run.py` downloads the pinned version (Natural Earth v5.1.2) from GitHub.
@@ -76,22 +77,29 @@ chunqiu-map/
 │   └── .nojekyll          tells GitHub Pages to publish the files as they are
 ├── README.md · README.en.md   Chinese · English documentation
 ├── content/               ★ historical content (hand-written; this is what you edit)
-│   ├── seeds.txt          468 ownership points: name, coordinates, which state held it when
-│   │                      (shared with the Warring States map; identical in both repositories)
-│   ├── features.py        state profiles, colours, tribal peoples and aliases; 46 time nodes and their
+│   ├── seeds.txt          491 ownership points: name, coordinates, which state held it when
+│   │                      (copied from the single repository, where the Spring and Autumn and
+│   │                      Warring States volumes share it)
+│   ├── links.txt          which ownership point each city, pass, battle etc. falls on, from which the
+│   │                      tooltip's ownership history is derived (copied from the single repository)
+│   ├── territory.json     territories, label positions and the Zhou realm outline for each node
+│   │                      (results of the single repository's unified territory engine, converted by tools/territory.py)
+│   ├── features.py        state profiles, colours, tribal peoples and aliases (copied from the single
+│   │                      repository except the colours STATE_COLORS and the fall-of-state entries FALLS); 46 time nodes and their
 │   │                      timeline labels; capitals, battles, passes, major cities, towns, events and
 │   │                      covenants, the Fangcheng and the Qi Long Wall, mountains, rivers, lakes and
 │   │                      marshes, canals, peoples, and the fall of each state
-│   └── en/                English translations
+│   └── en/                English translations (copied from the single repository; the English for
+│                          fall-of-state entries is this repository's own)
 │       ├── items.json     entries (states, capitals, battles, towns, mountains, rivers…)
 │       ├── snaps.json     titles, short labels and summaries of the time nodes
 │       ├── misc.json      modern provinces, fall-of-state entries, period aliases
 │       ├── zh.lock.json   fingerprint of the Chinese each English string was translated from
 │       └── GLOSSARY.md    translation conventions
 ├── src/
-│   ├── config.py          ★ all paths and tunable parameters (grid, costs, smoothing…) and the cost-grid check value COST_SHA
+│   ├── config.py          all paths and base-map parameters
 │   ├── fetch_data.py      downloads the Natural Earth base map
-│   ├── build.py           computes territories, writes build/geo.json
+│   ├── build.py           reads in the territories, derives each place's ownership history from seeds.txt and links.txt, writes build/geo.json
 │   ├── assemble.py        merges the English, checks for missing translations, injects the data into the template, writes docs/index.html
 │   ├── i18n.py            shared English-version code: list of translatable fields, fingerprints
 │   └── template.html      front end: page structure, styles, interaction script (including Chinese and English interface text)
@@ -99,48 +107,54 @@ chunqiu-map/
 │   ├── prov.json          modern provincial boundaries (simplified, pre-encoded)
 │   └── ne/                Natural Earth 1:10m GeoJSON (land, minor islands, rivers, lakes)
 ├── tools/
+│   ├── sync.py            syncs content and territories from the Spring and Autumn volume in lidai-yutu
+│   ├── territory.py       converts the single repository's engine.json into content/territory.json (called by sync.py)
 │   ├── preview.py         matplotlib territory sketches
 │   └── i18n.py            English maintenance: status · todo · lock · table
 └── build/                 intermediate files (safe to delete)
 ```
 
-The files in `src/` derive from those of the same name in the Warring States repository, and the territory algorithm is identical. This map additionally has two colourings, States | Suzerain: `build.py` also computes the outline of the Zhou realm for each node, `assemble.py` also merges `ALLEGIANCE`, and `template.html` adds the colouring buttons and a drop-down for views.
+The files in `src/` originally derived from those of the same name in the Warring States repository. Since December 2026 `build.py` no longer computes territories itself, and the old cost grid, multi-source shortest paths and tracing are retired (it matches stage 1 of the Spring and Autumn volume in the single repository, except that it also reads `territory.json`). This map additionally has two colourings, States | Suzerain: `assemble.py` also merges `ALLEGIANCE`, and `template.html` adds the colouring buttons and a drop-down for views.
 
 ---
 
 ## 5. How it works
 
 ```
-content/seeds.txt ──┐
-content/features.py ┼─► build.py ─► build/geo.json ─► assemble.py ─► docs/index.html
-geodata/ (base map) ┘                                    ▲
-                          content/features.py + content/en/ + src/template.html
+lidai-yutu/eras/chunqiu/ ─► tools/sync.py ─► content/ (seeds.txt · links.txt · features.py · en/ · territory.json)
+
+content/ + geodata/ (base map) ─► build.py ─► build/geo.json ─► assemble.py ─► docs/index.html
+                                                                  ▲
+                                       content/features.py + content/en/ + src/template.html
 ```
 
 ### 1. Why the territories are computed
 
-There are no boundary data for the Spring and Autumn period; what the sources do settle is mostly "such a town belonged to such a state in such a year" or "such a state destroyed such a state". So only the **place → state** ownership and the years it changed are written by hand (`seeds.txt`), and a travel-cost map lets the computer infer the boundaries between states, keeping them on ridges and large rivers where possible.
+There are no boundary data for the Spring and Autumn period; what the sources do settle is mostly "such a town belonged to such a state in such a year" or "such a state destroyed such a state". So only the **place → state** ownership and the years it changed are written by hand (`seeds.txt`), and a travel-cost map lets the computer infer the boundaries between states, keeping them on ridges and major rivers where possible.
+
+This step is done in the single repository lidai-yutu: on a cost grid of cells about 7 km across in the projected plane, the unified territory engine (`core/engine/`) runs a multi-source shortest-path search from the ownership points active that year, gives each cell to the point that is nearest to walk to, then traces and smooths the outlines. The engine protects the cell each ownership point sits in, so small states (such as Yu before 655 BC) are drawn too. The results are stored in the single repository's `eras/chunqiu/engine.json`, and `tools/territory.py` converts them into this repository's `content/territory.json`.
+
+This repository used to compute territories itself (0.05° latitude–longitude cells, 8-neighbour search, sea passable). That was retired in December 2026: the boundaries it traced differed from the new version's by 10–15% of the area at every node, and it could not draw Yu before the conquest of Guo.
 
 ### 2. Steps in `build.py`
 
 1. **Land**: clip East Asian land from Natural Earth, simplify and encode it.
-2. **Cost grid**: one cell per 0.05°. Land costs 1, sea 4.5; every mountain range adds cost according to its "barrier weight", and the ancient Yellow River, the Ji, Yi and Beiluo rivers and the Yangtze, Han and Zhang also add cost; a layer of smooth noise with a fixed random seed is added on top. This grid is identical to the Warring States map's; `COST_SHA` in `config.py` checks it on every build.
-3. **Multi-source shortest paths**: a Dijkstra search runs from the ownership points active that year, and each cell goes to the point that is "nearest to walk to". Nodes with the same set of points share one search.
-4. **Colouring each node**: look up which state each point belonged to that year, merge the cells into each state's area, smooth with a Gaussian, trace and simplify the outlines. Labels go at the point of each state's largest land area farthest from its edge.
-5. **Rivers and lakes**: Natural Earth rivers are matched to ancient names by their English names; the old course of the Yellow River, the Ji, Beiluo, Yi, Luo, Ru, Ying, Si and other rivers are drawn by hand.
-6. **Place ownership**: each city, pass and battle looks up whose cell it falls in and takes that point's ownership history, so the tooltip can say "held by such a state in such a year".
+2. **Territories**: read each node's territory rings, label positions and the outline of the Zhou realm for Suzerain colouring from `territory.json`, checking the node years one by one against `SNAPS` in `features.py`.
+3. **Rivers and lakes**: Natural Earth rivers are matched to ancient names by their English names; the old course of the Yellow River, the Ji, Beiluo, Yi, Luo, Ru, Ying, Si and other rivers are drawn by hand.
+4. **Place ownership**: `links.txt` records which ownership point each city, pass and battle falls on; the place takes that point's ownership history from `seeds.txt`, so the tooltip can say "held by such a state in such a year".
 
 ### 3. `seeds.txt` syntax
 
 One point per line:
 
 ```
-name longitude latitude initial-owner [year+owner ...] [~year]
+name longitude latitude initial-owner [year+owner ...] [^year] [~year]
 ```
 
 - `·` means not held by any of the Zhou states (land of the Rong, Di, Man and Yi, or blank); tribal peoples have their own keys (e.g. `赤狄`, `白狄`).
 - Years BC are negative: `-655晋` means held by Jin from 655 BC.
-- `~-350` means the point stops taking part in the partition from 350 BC. Every point added for the Spring and Autumn states, the Rong and Di and the early Warring States carries it; from 350 BC only the original Warring States points are used, so the Warring States map's territories from 350 BC on are exactly what they were before these points were added.
+- `~-350` means the point stops taking part in the partition from 350 BC. Every point added for the Spring and Autumn states, the Rong and Di and the early Warring States carries it.
+- `^-280` means the point takes part in the partition only from 280 BC, not before (e.g. Xiabian and Yongshi, which affect only the Warring States volume).
 
 Examples:
 
@@ -153,11 +167,10 @@ Examples:
 
 ### 4. Continuity with the Warring States map
 
-- `content/seeds.txt` is identical in both repositories, and so are the geometry and barrier weights of the mountains and hand-drawn boundary rivers (checked by `COST_SHA`).
-- No line changes owner in 475 BC, so this map's 476 BC node and the Warring States map's 475 BC node use the same points, the same grid and the same ownership: their territory polygons and label positions are byte-for-byte identical.
-- States on both maps (28 of them, including Qin, Chu, Qi, Jin, Zheng, Wu and Yue) have the same key and the same colour: their light and dark values in `STATE_COLORS` in `features.py` are identical.
+- In the single repository the Spring and Autumn and Warring States volumes share the same `seeds.txt` and the same engine, and no line changes owner in 475 BC, so the new version's 476 BC node and its Warring States 475 BC node have pixel-identical territories.
+- This repository's territories come from the single repository, so they join the new Warring States volume. The old Warring States map (zhanguo-map) still uses the old algorithm and differs from this repository's 476 BC node by about 10% of the area; the two will match again once it is synced the same way.
+- States on both maps (28 of them, including Qin, Chu, Qi, Jin, Zheng, Wu and Yue) have the same key and the same colour in this repository and the old Warring States map: their light and dark values in `STATE_COLORS` in `features.py` are identical. The new version uses the single repository's global palette (Qin, for instance, is black there, after the Five Phases); this repository does not follow it.
 - The continuity applies to States colouring. Suzerain colouring exists only on this map, not on the Warring States map.
-- When you change `seeds.txt` or the mountains and boundary rivers on one map, make the same change on the other and rebuild both.
 
 ### 5. What is in `features.py`
 
@@ -168,7 +181,7 @@ Examples:
 | `ALLEGIANCE` | Suzerain colouring: which states are independent and from which year, with the grounds (Chu claims kingship in 704 BC, sends tribute and receives sacrificial meat in 671 BC, asks about the tripods in 606 BC; Wu claims kingship in 585 BC; Yue, Shu and others stand outside the Zhou feudal order, and the rulers of Xu style themselves king). States not listed acknowledge Zhou |
 | `SNAPS` · `SNAP_SHORT` | 46 time nodes (772 BC is the opening node): year, title, a summary; the short labels set vertically on the timeline |
 | `FIRST` · `PERIOD0` · `PLAY_MS` | The node shown first (632 BC), the start of the first node's period (781 BC, accession of King You), playback interval |
-| `CAPITALS` | 91 capitals with start and end years (former capitals are shown as dashed squares) |
+| `CAPITALS` | 92 capitals with start and end years (former capitals are shown as dashed squares) |
 | `BATTLES` | 64 battles: year, outcome, commanders, course of events |
 | `PASSES` · `CITIES` · `TOWNS` | Passes and fords, major cities, towns |
 | `CULTURE` | 48 events, covenants, people and archaeological sites |
@@ -191,16 +204,16 @@ Examples:
 
 ## 6. Common changes
 
+Content (ownership, entries, nodes, descriptive text, English) follows the single repository: make the change in the Spring and Autumn volume of lidai-yutu first, recompute the territories there and commit, then run `python tools/sync.py ../lidai-yutu` and `python run.py` here. Direct edits to this repository's `content/` are overwritten at the next sync. Only the following belong to this repository:
+
 | To do this | Edit | Then run |
 |---|---|---|
-| Change who held a town in a given year | the matching line in `content/seeds.txt` (syntax above); **make the same change in the Warring States repository** | `python run.py` in both |
-| Add a town, pass, battle or event | add a line to the matching list in `content/features.py` | `python run.py --html` |
-| Add a time node | add a line to `SNAPS` (year, title, summary) and a short label to `SNAP_SHORT` | `python run.py` |
-| Change descriptive text | the notes and node summaries in `features.py` | `python run.py --html` (it will report the matching English as out of date; see the next section) |
-| Change the English | `content/en/*.json` | `python tools/i18n.py lock` → `python run.py --html` |
-| Change colours | `STATE_COLORS`; for states on both maps, change the Warring States map too | `python run.py --html` |
-| Change allegiances in Suzerain colouring | `ALLEGIANCE` (add the English if you change the grounds) | `python run.py` |
+| Change colours | `STATE_COLORS` in `content/features.py`; for states on both maps, change the old Warring States map too | `python run.py --html` |
+| Change fall-of-state entries in the chronology | `FALLS` in `content/features.py`; the English is `fall:year` in `content/en/misc.json` | `python tools/i18n.py lock` → `python run.py --html` |
 | Change interface text | `U` in `src/template.html` (`zh` and `en` sets) | `python run.py --html` |
+| Catch up with changes in the single repository | — | `python tools/sync.py ../lidai-yutu` → `python run.py` |
+
+Before syncing, the script checks that both sides list the states in the same order; if the single repository adds a state, give it a colour in this repository's `STATE_COLORS` first.
 
 ---
 
@@ -217,15 +230,7 @@ Examples:
 
 ## 8. Tuning
 
-All tunable parameters are in `src/config.py`. **The grid, cost and noise parameters must be the same on both maps**: if you change one, `COST_SHA` stops the build; change both maps together and update the check value.
-
-| Parameter | Effect |
-|---|---|
-| `RES` | Grid cell size |
-| `SEA_COST` | Cost of crossing the sea |
-| `NOISE_SEED` · `NOISE_AMP` | Random seed and amplitude of the boundary wobble |
-| `RANGE_WIDTH` · `RIVER_COST` | Width of the ridge barrier band, cost of boundary rivers |
-| `SMOOTH_SIGMA` · `POLY_SIMPLIFY` | Outline smoothing and simplification tolerance (these affect only the tracing; each map may set its own, but the handoff node is then no longer byte-for-byte identical) |
+The territory parameters (grid, costs, smoothing, simplification) live in the single repository, in `core/engine/config.toml` and the Spring and Autumn volume's `era.toml`; after changing them, recompute there and sync. This repository's `src/config.py` keeps only paths and base-map parameters (`BBOX`, the base-map clipping extent, and `LAND_SIMPLIFY`, the coastline simplification tolerance).
 
 ---
 

@@ -4,7 +4,7 @@
 
 春秋时期（前770—前476）的交互历史地图：46 个时间节点的列国疆域（以西周灭亡前一年前772 开篇），60 个诸侯国（周、晋、楚、齐、秦、鲁、宋、卫、郑、陈、蔡、曹、许、燕、吴、越，以及虢、虞、邢、纪、莒、邾、群舒、徐等小国）与 7 支戎狄部族（赤狄、白狄、山戎、西戎、伊洛之戎、大荔、淮夷），200 多处国都、城邑、关隘的古今地名对照，以及战役、会盟与文化事件、方城与齐长城、运河、山川、周边诸族。界面中英双语，地图右上角「中 | EN」切换。
 
-本图与[战国列国形势图](https://jackyijun.github.io/zhanguo-map/)首尾相接：两图共用同一份归属点和同一张通行代价栅格，春秋末节点（前476）与战国首节点（前475）的疆域、配色逐像素一致。
+本仓是旧版页面。2026-12 起，疆域、条目、各地点的归属沿革与英文都与单仓 [lidai-yutu](https://github.com/Jackyijun/lidai-yutu) 的春秋卷（新版 https://jackyijun.github.io/lidai-yutu/chunqiu/ ）相同：疆域直接取那边统一疆域引擎算好的结果，页面的界面与配色仍是本仓原来的，没有地形晕渲。新版的春秋与战国两卷首尾相接；本仓与旧版[战国列国形势图](https://jackyijun.github.io/zhanguo-map/)在前476 / 前475 不再逐像素一致（见第五节第 4 小节）。
 
 ---
 
@@ -12,7 +12,7 @@
 
 双击 **`docs/index.html`**，用任意现代浏览器（Chrome、Edge、Safari、Firefox）打开即可。
 
-这个文件约 1 MB，数据、样式、脚本全部内嵌：不联网、不需要服务器、不依赖任何外部库。可以直接拷到 U 盘、发给别人，或者放到自己的网站上。
+这个文件约 1.7 MB，数据、样式、脚本全部内嵌：不联网、不需要服务器、不依赖任何外部库。可以直接拷到 U 盘、发给别人，或者放到自己的网站上。
 
 ---
 
@@ -24,7 +24,7 @@ https://jackyijun.github.io/chunqiu-map/
 
 ## 三、本地构建
 
-改了史料内容（`content/`）或参数（`src/config.py`）之后才需要重新构建。需要 **Python 3.9 或更新版本**。
+改了配色、界面，或从单仓同步了内容之后才需要重新构建。需要 **Python 3.9 或更新版本**。
 
 **macOS / Linux**
 
@@ -46,15 +46,16 @@ pip install -r requirements.txt
 python run.py --open
 ```
 
-完整构建约 1 分钟，完成后会用浏览器打开新生成的 `docs/index.html`。
+完整构建只要几秒（疆域不在本仓算），完成后会用浏览器打开新生成的 `docs/index.html`。
 
 | 命令 | 作用 |
 |---|---|
-| `python run.py` | 底图缺失则下载 → 计算疆域 → 拼装 HTML |
+| `python run.py` | 底图缺失则下载 → 读入疆域、推出各地点的归属沿革 → 拼装 HTML |
+| `python tools/sync.py ../lidai-yutu` | 从单仓的春秋卷同步内容与疆域（见第五节），之后再 `python run.py` |
 | `python run.py --html` | 只重新拼装 HTML（只改了 `src/template.html`、`content/features.py` 里的文字或 `content/en/` 的英文时用，不到 1 秒） |
 | `python run.py --draft` | 英文有缺译或过期时也照样出图（缺译处临时显示中文），只供预览；不加时构建会停下并列出缺译 |
 | `python run.py --open` | 构建完后在浏览器中打开 |
-| `python run.py --preview -632,-546` | 额外画出这几个节点的疆域草图到 `build/preview.png`，便于检查归属是否填错 |
+| `python run.py --preview -632,-546` | 额外画出这几个节点的疆域草图到 `build/preview.png` |
 | `python tools/preview.py -632 110,119,32,38` | 只画草图，可指定经纬范围（西,东,南,北） |
 
 项目里已经带了底图数据（`geodata/ne/`，约 23 MB），离线也能构建。如果删掉了，`run.py` 会自动从 GitHub 下载固定版本（Natural Earth v5.1.2）。
@@ -76,19 +77,21 @@ chunqiu-map/
 │   └── .nojekyll          让 GitHub Pages 原样发布
 ├── README.md · README.en.md   中文说明 · 英文说明
 ├── content/               ★ 史料内容（手写，主要改这里）
-│   ├── seeds.txt          468 个归属点：地名、经纬度、哪年归哪国（与战国图共用，两个仓库里完全相同）
-│   ├── features.py        列国介绍、配色、部族与别名；46 个时间节点与时间轴短名；国都、战役、关隘、
+│   ├── seeds.txt          491 个归属点：地名、经纬度、哪年归哪国（照单仓复制，单仓春秋、战国两卷共用）
+│   ├── links.txt          城邑、关隘、战役等各点落在哪个归属点，由此推出提示框里的归属沿革（照单仓复制）
+│   ├── territory.json     各节点的疆域、国名位置与周天下外缘（单仓统一疆域引擎的结果，tools/territory.py 转出）
+│   ├── features.py        列国介绍、配色、部族与别名（除配色 STATE_COLORS、灭国条目 FALLS 外照单仓复制）；46 个时间节点与时间轴短名；国都、战役、关隘、
 │   │                      名城、一般城邑、事件会盟、方城与齐长城、山脉、水系、湖泽、运河、诸族、灭国条目
-│   └── en/                英文译文
+│   └── en/                英文译文（照单仓复制，灭国条目的英文是本仓的）
 │       ├── items.json     条目（国、都、战役、城邑、山川……）
 │       ├── snaps.json     时间节点的标题、短名、概述
 │       ├── misc.json      今省名、灭国条目、当年别名
 │       ├── zh.lock.json   每条英文所据中文的指纹
 │       └── GLOSSARY.md    译名体例
 ├── src/
-│   ├── config.py          ★ 全部路径与可调参数（栅格、代价、平滑……）及代价栅格校验值 COST_SHA
+│   ├── config.py          全部路径与底图参数
 │   ├── fetch_data.py      下载 Natural Earth 底图
-│   ├── build.py           计算疆域，输出 build/geo.json
+│   ├── build.py           读入疆域，按 seeds.txt 与 links.txt 推出各地点的归属沿革，输出 build/geo.json
 │   ├── assemble.py        并入英文、检查缺译，把数据注入模板，输出 docs/index.html
 │   ├── i18n.py            英文版的公共部分：待译字段清单、指纹
 │   └── template.html      前端：页面结构、样式、交互脚本（含中英界面文字）
@@ -96,48 +99,54 @@ chunqiu-map/
 │   ├── prov.json          今省界（简化，已编码）
 │   └── ne/                Natural Earth 1:10m GeoJSON（陆地、小岛、河流、湖泊）
 ├── tools/
+│   ├── sync.py            从单仓 lidai-yutu 的春秋卷同步内容与疆域
+│   ├── territory.py       把单仓的 engine.json 转成 content/territory.json（sync.py 会调用）
 │   ├── preview.py         matplotlib 疆域草图
 │   └── i18n.py            英文维护：status · todo · lock · table
 └── build/                 中间产物（可随时删除）
 ```
 
-`src/` 由战国图仓库的同名文件改出：疆域算法与战国图完全相同；春秋图另有「诸侯 | 共主」两种着色（`build.py` 多算每个节点的周天下外缘，`assemble.py` 多并入 `ALLEGIANCE`，`template.html` 多了着色按钮与视野下拉框）。
+`src/` 原由战国图仓库的同名文件改出。2026-12 起 `build.py` 不再自己算疆域，原来的代价栅格、多源最短路与描线停用（与单仓的春秋卷第 1 段相同，只是多读一份 `territory.json`）；春秋图另有「诸侯 | 共主」两种着色（`assemble.py` 多并入 `ALLEGIANCE`，`template.html` 多了着色按钮与视野下拉框）。
 
 ---
 
 ## 五、工作原理
 
 ```
-content/seeds.txt ──┐
-content/features.py ┼─► build.py ─► build/geo.json ─► assemble.py ─► docs/index.html
-geodata/ (底图) ────┘                                    ▲
-                          content/features.py + content/en/ + src/template.html
+lidai-yutu/eras/chunqiu/ ─► tools/sync.py ─► content/（seeds.txt · links.txt · features.py · en/ · territory.json）
+
+content/ + geodata/（底图） ─► build.py ─► build/geo.json ─► assemble.py ─► docs/index.html
+                                                              ▲
+                                   content/features.py + content/en/ + src/template.html
 ```
 
 ### 1. 为什么疆域要“算”出来
 
-春秋没有现成的边界数据，史书能确定的大多是“某年某邑属某国”“某国灭某国”。所以这里只手写**地点 → 国家**的归属及其变化年份（`seeds.txt`），再用一张“通行代价”地图让计算机推出国与国之间的分界，让分界尽量落在山脊和大河上。
+春秋没有现成的边界数据，史书能确定的大多是“某年某邑属某国”“某国灭某国”。所以只手写**地点 → 国家**的归属及其变化年份（`seeds.txt`），再用一张“通行代价”地图让计算机推出国与国之间的分界，让分界尽量落在山脊和大河上。
+
+这一步在单仓 lidai-yutu 里做：统一疆域引擎（`core/engine/`）在投影平面上约 7 km 一格的代价栅格上，从当年参与分区的归属点同时做多源最短路，每一格归给走过去最近的点，再描线、平滑。引擎会护住每个归属点所在的格子，小国（如前656 的虞）也画得出来。结果存在单仓的 `eras/chunqiu/engine.json`，`tools/territory.py` 把它转成本仓的 `content/territory.json`。
+
+本仓原来自己算疆域（0.05° 经纬格、8 邻接、海可通行），2026-12 停用：那套算法描出的界线与新版各节点有 10%—15% 的面积不同，假道伐虢前的虞也画不出来。
 
 ### 2. `build.py` 的步骤
 
 1. **陆地**：从 Natural Earth 裁出东亚陆地，简化后编码。
-2. **代价栅格**：0.05° 一格。陆地代价 1，海 4.5；每条山脉按“阻隔权重”加代价，古黄河、济水、易水、北洛水和江、汉、漳也加代价；再叠一层固定随机种子的平滑噪声。这张栅格与战国图完全相同，`config.py` 的 `COST_SHA` 每次核对。
-3. **多源最短路**：从当年参与分区的归属点同时出发做 Dijkstra，每一格归给“走过去最近”的那个点。点集相同的节点只算一次。
-4. **逐节点着色**：按 `seeds.txt` 查出每个点当年属哪国，把格子合并成各国范围，高斯平滑后描出轮廓并简化。注记位置取每国最大一块陆地的内部最远点。
-5. **水系与湖泽**：Natural Earth 河流按英文名对到古名；黄河故道、济水、北洛水、伊洛、汝颍、泗水等手绘补上。
-6. **地点归属**：每个城邑、关隘、战役点查它落在哪个归属点的格子里，带上那个点的归属变化，供提示框显示“某年属某国”。
+2. **疆域**：从 `territory.json` 读入各节点的疆域环、国名位置和共主着色的「周天下」外缘，节点年份与 `features.py` 的 `SNAPS` 逐个核对。
+3. **水系与湖泽**：Natural Earth 河流按英文名对到古名；黄河故道、济水、北洛水、伊洛、汝颍、泗水等手绘补上。
+4. **地点归属**：每个城邑、关隘、战役点落在哪个归属点写在 `links.txt`，取那个点在 `seeds.txt` 里的归属变化，供提示框显示“某年属某国”。
 
 ### 3. `seeds.txt` 语法
 
 每行一个点：
 
 ```
-名称 经度 纬度 初始归属 [年份归属 ...] [~年份]
+名称 经度 纬度 初始归属 [年份归属 ...] [^年份] [~年份]
 ```
 
 - `·` 表示不属任何诸侯国（戎狄蛮夷之地，或空白）；部族也有自己的键（如 `赤狄`、`白狄`）。
 - 年份用负数表示公元前，`-655晋` 表示前655 年起属晋。
-- `~-350` 表示这个点从前350 起不再参与分区：为春秋小国、戎狄和战国早期补的点都带这个标记，前350 以后只用原战国图的点，战国图前350 以后的疆域因而与补点之前完全相同。
+- `~-350` 表示这个点从前350 起不再参与分区：为春秋小国、戎狄和战国早期补的点都带这个标记。
+- `^-280` 表示这个点从前280 起才参与分区，此前不参与（如下辨、雍氏，只影响战国卷）。
 
 例：
 
@@ -150,11 +159,10 @@ geodata/ (底图) ────┘                                    ▲
 
 ### 4. 与战国图的衔接
 
-- 两个仓库的 `content/seeds.txt` 完全相同，山脉、手绘界河的几何与阻隔权重也相同（`COST_SHA` 校验）。
-- 任何一行都不在前475 这一年变更归属，所以春秋图前476 与战国图前475 用的是同一组点、同一张栅格、同一份归属，算出的疆域多边形和国名位置逐字节一致。
-- 两图共有的国家（秦、楚、齐、晋、郑、吴、越等 28 个）同键同色，`features.py` 的 `STATE_COLORS` 里浅、深两值完全相同。
+- 单仓里春秋、战国两卷共用同一份 `seeds.txt` 和同一个引擎，任何一行都不在前475 这一年变更归属，所以新版春秋前476 与战国前475 的疆域逐像素一致。
+- 本仓的疆域取自单仓，因此与新版战国卷衔接；旧版战国图（zhanguo-map）仍用原来的算法，与本仓的前476 有约 10% 的面积不同，要等它也照这样同步才重新对上。
+- 两图共有的国家（秦、楚、齐、晋、郑、吴、越等 28 个）在本仓与旧版战国图里同键同色，`features.py` 的 `STATE_COLORS` 里浅、深两值完全相同。新版改用单仓的全局色板（如秦按五德作黑），本仓不跟。
 - 衔接以「诸侯」着色为准。「共主」着色只有春秋图有，战国图不做。
-- 改其中一张图的 `seeds.txt` 或山脉、界河时，另一张图要同步修改并一起重建。
 
 ### 5. `features.py` 里有什么
 
@@ -165,7 +173,7 @@ geodata/ (底图) ────┘                                    ▲
 | `ALLEGIANCE` | 共主着色：哪些国自立、从哪年起，附依据（楚前704 称王、前671 献天子受胙、前606 问鼎；吴前585 称王；越、蜀等不在周的封建之内，徐君称王）。未列出的诸侯一律奉周 |
 | `SNAPS` · `SNAP_SHORT` | 46 个时间节点（前772 为开篇节点）：年份、标题、一段概述；时间轴上竖排的短名 |
 | `FIRST` · `PERIOD0` · `PLAY_MS` | 首屏节点（前632）、第一个节点“本期”的起算年（前781 幽王即位）、播放间隔 |
-| `CAPITALS` | 91 处国都，含起止年份（迁都后旧都显示为虚线框） |
+| `CAPITALS` | 92 处国都，含起止年份（迁都后旧都显示为虚线框） |
 | `BATTLES` | 64 场战役：年份、胜负、主将、经过 |
 | `PASSES` · `CITIES` · `TOWNS` | 关隘津渡、名城要邑、一般城邑 |
 | `CULTURE` | 48 处事件、会盟、人物与考古遗址 |
@@ -188,16 +196,16 @@ geodata/ (底图) ────┘                                    ▲
 
 ## 六、常见修改
 
+内容（归属、条目、节点、说明文字、英文）以单仓为准：先在单仓 lidai-yutu 的春秋卷里改、重算疆域并提交，再在本仓运行 `python tools/sync.py ../lidai-yutu` 和 `python run.py`。直接改本仓的 `content/` 会在下次同步时被覆盖。只有下面几样是本仓自己的：
+
 | 想做的事 | 改哪里 | 之后运行 |
 |---|---|---|
-| 改某邑某年的归属 | `content/seeds.txt` 对应一行（语法见上节）；**战国图仓库同步改** | 两图都 `python run.py` |
-| 加一个城邑、关隘、战役、事件 | `content/features.py` 对应列表加一行 | `python run.py --html` |
-| 加一个时间节点 | `SNAPS` 加一行（年份、标题、概述），`SNAP_SHORT` 加短名 | `python run.py` |
-| 改说明文字 | `features.py` 里的按语、节点概述 | `python run.py --html`（会提示对应英文过期，见下节） |
-| 改英文 | `content/en/*.json` | `python tools/i18n.py lock` → `python run.py --html` |
-| 改配色 | `STATE_COLORS`；两图共有的国家须在战国图里同步改 | `python run.py --html` |
-| 改共主着色的归属 | `ALLEGIANCE`（依据文字改了要补英文） | `python run.py` |
+| 改配色 | `content/features.py` 的 `STATE_COLORS`；两图共有的国家须在旧版战国图里同步改 | `python run.py --html` |
+| 改年表里的灭国条目 | `content/features.py` 的 `FALLS`，英文在 `content/en/misc.json` 的 `fall:年份` | `python tools/i18n.py lock` → `python run.py --html` |
 | 改界面文字 | `src/template.html` 里的 `U`（`zh`、`en` 两套） | `python run.py --html` |
+| 跟上单仓的修改 | — | `python tools/sync.py ../lidai-yutu` → `python run.py` |
+
+同步前会核对两边的政权次序；单仓若新增了政权，要先在本仓的 `STATE_COLORS` 里补色。
 
 ---
 
@@ -214,15 +222,7 @@ geodata/ (底图) ────┘                                    ▲
 
 ## 八、调参
 
-所有可调参数都在 `src/config.py`。**栅格、代价、噪声相关的参数两图必须一致**，改动后 `COST_SHA` 会报错，须两图一起改并更新校验值。
-
-| 参数 | 作用 |
-|---|---|
-| `RES` | 栅格边长 |
-| `SEA_COST` | 跨海代价 |
-| `NOISE_SEED` · `NOISE_AMP` | 界线弯曲的随机种子与幅度 |
-| `RANGE_WIDTH` · `RIVER_COST` | 山脊阻隔带宽度、界河代价 |
-| `SMOOTH_SIGMA` · `POLY_SIMPLIFY` | 轮廓平滑程度与简化容差（只影响描边，两图可各自调，但衔接节点会因此不再逐字节相同） |
+疆域的参数（栅格、代价、平滑、简化）都在单仓的 `core/engine/config.toml` 与春秋卷的 `era.toml`，改了要在单仓重算再同步。本仓 `src/config.py` 只剩路径与底图参数（`BBOX` 底图裁剪范围、`LAND_SIMPLIFY` 海岸线简化容差）。
 
 ---
 

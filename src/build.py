@@ -1,12 +1,11 @@
-"""计算疆域：读 content/，输出 build/geo.json。"""
-import json, math, re, sys
-import numpy as np
-from shapely.geometry import shape, box, Polygon, MultiPolygon, LineString, MultiLineString, Point
+"""底图、疆域与点要素归属：读 content/，输出 build/geo.json（陆地、河湖、今省界、各节点的疆域、城邑等点要素的归属沿革）。
+
+疆域不在这里算：取单仓 lidai-yutu 春秋卷统一疆域引擎的结果（content/territory.json，由 tools/territory.py 从那边的
+engine.json 转出），与新版页面的疆域逐节点相同。引擎按 content/seeds.txt 的归属推算，所以改了 seeds.txt 要先在单仓重算、
+再转一次。本仓原来的栅格分区（代价栅格 + 多源最短路 + 描线）2026-12 停用，与单仓同步。"""
+import json, re, sys
+from shapely.geometry import shape, box, Polygon, MultiPolygon, LineString, MultiLineString
 from shapely.ops import unary_union
-from scipy import ndimage
-from scipy.sparse import coo_matrix
-from scipy.sparse.csgraph import dijkstra
-from skimage import measure, draw
 import config as C
 sys.path.insert(0, str(C.CONTENT))
 import features as F
@@ -51,60 +50,10 @@ for p in polys_of(land_s):
     LAND.append([enc_ring(p.exterior.coords)] + [enc_ring(i.coords) for i in p.interiors if Polygon(i).area > 0.004])
 print("land polys", len(LAND), sum(len(r) for p in LAND for r in p) // 2, "pts")
 
-# ---------- 栅格 ----------
-RES = C.RES
-LON0, LAT0 = C.LON0, C.LAT0
-NX, NY = int((C.LON1 - LON0) / RES) + 1, int((C.LAT1 - LAT0) / RES) + 1
-lons = LON0 + np.arange(NX) * RES
-lats = LAT0 + np.arange(NY) * RES
-def to_rc(lon, lat): return (lat - LAT0) / RES, (lon - LON0) / RES
-
-landmask = np.zeros((NY, NX), bool)
-for p in polys_of(land):
-    for ring, val in [(p.exterior, True)] + [(i, False) for i in p.interiors]:
-        xs, ys = np.array(ring.coords).T
-        rr, cc = draw.polygon((ys - LAT0) / RES, (xs - LON0) / RES, (NY, NX))
-        landmask[rr, cc] = val
-print("grid", NX, NY, landmask.mean())
-
-cost = np.where(landmask, 1.0, C.SEA_COST)
-rng = np.random.default_rng(C.NOISE_SEED)
-noise = ndimage.gaussian_filter(rng.standard_normal((NY, NX)), C.NOISE_SIGMA)
-noise /= np.abs(noise).max()
-cost *= (1 + C.NOISE_AMP * noise)
-
-def burn(pts, weight, width=1.6):
-    m = np.zeros((NY, NX), bool)
-    for (a, b), (c, d) in zip(pts[:-1], pts[1:]):
-        r0, c0 = to_rc(a, b); r1, c1 = to_rc(c, d)
-        n = int(max(abs(r1 - r0), abs(c1 - c0)) * 2) + 2
-        for t in np.linspace(0, 1, n):
-            r, cc = r0 + (r1 - r0) * t, c0 + (c1 - c0) * t
-            rr, ccc = draw.disk((r, cc), width, shape=(NY, NX))
-            m[rr, ccc] = True
-    return m
-
-for name, mod, note, w, pts in F.RANGES:
-    cost[burn(pts, w, C.RANGE_WIDTH)] += w
-for rv in F.MANUAL_RIVERS:
-    if rv[3] >= 2: cost[burn(rv[4], rv[3], 1.2)] += rv[3] + 1
-# 江、汉、漳 作为界河
-ne_riv = json.load(open(NE + "ne_10m_rivers_lake_centerlines.geojson"))["features"]
-for f in ne_riv:
-    nm = f["properties"].get("name")
-    if nm in ("Chang Jiang", "Yangtze", "Zhang") and f["geometry"]:
-        for l in lines_of(shape(f["geometry"])):
-            cost[burn(list(l.coords), C.RIVER_COST, 1.0)] += C.RIVER_COST
-
-import hashlib
-COST_SHA = hashlib.sha256(cost.tobytes()).hexdigest()
-print("代价栅格", COST_SHA[:16])
-if getattr(C, "COST_SHA", None) and C.COST_SHA != COST_SHA[:16]:
-    sys.exit(f"代价栅格与约定值 {C.COST_SHA} 不符：春秋、战国两图必须共用同一张代价栅格（山脉、界河、噪声、栅格范围都不能改）")
-
 # ---------- 种子 ----------
-# 语法：名称 经度 纬度 初始归属 [年份归属 ...] [~年份]
-#   “~-350” 表示该点从前350 起不再参与分区（为前350 以前的小国、戎狄补的点）。
+# 语法：名称 经度 纬度 初始归属 [年份归属 ...] [^年份] [~年份]
+#   “~-350” 表示该点从前350 起不再参与分区（为前350 以前的小国、戎狄补的点）；
+#   “^-280” 表示该点从前280 起才参与分区（下辨；另有 ^-473 的雍氏）。
 seeds = []
 for line in open(C.CONTENT / "seeds.txt", encoding="utf8"):
     line = line.strip()
@@ -112,13 +61,19 @@ for line in open(C.CONTENT / "seeds.txt", encoding="utf8"):
     parts = line.split()
     nm, lo, la = parts[0], float(parts[1]), float(parts[2])
     tl = [[-9999, None if parts[3] == "·" else parts[3]]]
-    end = None
+    end = start = None
     for tok in parts[4:]:
-        if tok.startswith("~"):
-            end = int(tok[1:]); continue
+        if tok[0] in "~^":
+            if (end if tok[0] == "~" else start) is not None:
+                sys.exit(f"content/seeds.txt：{nm} 的 {tok[0]}年份 写了两遍")
+            if tok[0] == "~": end = int(tok[1:])
+            else: start = int(tok[1:])
+            continue
         m = re.match(r"(-?\d+)(.+)", tok)
         tl.append([int(m.group(1)), None if m.group(2) == "·" else m.group(2)])
-    seeds.append(dict(n=nm, lon=lo, lat=la, tl=tl, end=end))
+    if start is not None and end is not None and start >= end:
+        sys.exit(f"content/seeds.txt：{nm} 的 ^{start} 不早于 ~{end}，这个点永远不参与分区")
+    seeds.append(dict(n=nm, lon=lo, lat=la, tl=tl, end=end, start=start))
 print("seeds", len(seeds), "（其中前350 以前专用", sum(s["end"] is not None for s in seeds), "）")
 def owner(tl, y):
     o = None
@@ -126,154 +81,8 @@ def owner(tl, y):
         if y >= t: o = s
     return o
 
-# ---------- 多源最短路 ----------
-idx = np.arange(NY * NX).reshape(NY, NX)
-coslat = np.cos(np.radians(lats))[:, None] * np.ones((1, NX))
-rows, cols, ws = [], [], []
-for dr, dc in [(0, 1), (1, 0), (1, 1), (1, -1)]:
-    r0 = slice(0, NY - dr); r1 = slice(dr, NY)
-    if dc >= 0: c0 = slice(0, NX - dc); c1 = slice(dc, NX)
-    else: c0 = slice(-dc, NX); c1 = slice(0, NX + dc)
-    a = idx[r0, c0].ravel(); b = idx[r1, c1].ravel()
-    step = np.sqrt((dc * coslat[r0, c0]) ** 2 + dr ** 2).ravel()
-    w = 0.5 * (cost[r0, c0].ravel() + cost[r1, c1].ravel()) * step
-    rows += [a, b]; cols += [b, a]; ws += [w, w]
-G = coo_matrix((np.concatenate(ws), (np.concatenate(rows), np.concatenate(cols))), shape=(NY * NX, NY * NX)).tocsr()
-sidx = []
-for s in seeds:
-    r, c = to_rc(s["lon"], s["lat"])
-    sidx.append(idx[int(round(r)), int(round(c))])
-dup = [s["n"] for s, v in zip(seeds, sidx) if sidx.count(v) > 1]
-assert not dup, f"归属点重格：{dup}"
-
-# 每个节点只用当年仍参与分区的点；同一组点只算一次
-_parts = {}
-def partition(y):
-    act = tuple(i for i, s in enumerate(seeds) if s["end"] is None or y < s["end"])
-    if act not in _parts:
-        _, _, src = dijkstra(G, indices=[sidx[i] for i in act], min_only=True, return_predecessors=True)
-        pos = {sidx[i]: i for i in act}
-        lut = np.full(NY * NX, -1, dtype=np.int32)
-        for v, i in pos.items(): lut[v] = i
-        src = src.ravel()
-        lab = np.where(src >= 0, lut[np.maximum(src, 0)], -1).reshape(NY, NX)
-        _parts[act] = lab
-        print("   分区", len(act), "点")
-    return _parts[act]
-LATE = max([s["end"] for s in seeds if s["end"] is not None], default=-9999)
-label = partition(max(LATE, F.SNAPS[-1][0]))     # 秦郡与点要素归属沿用最后一期的分区
-print("labelled")
-
-# ---------- 快照 ----------
-STATE_KEYS = [s[0] for s in F.STATES]
-SN = []
-ALLEG = getattr(F, "ALLEGIANCE", None)      # 有它才画共主着色的「周天下」外缘
-KIND = getattr(F, "STATE_KIND", {})
-
-
-def under_zhou(k, y):
-    """共主着色：王畿或奉周（部族、自立都不算）。"""
-    if k == "周": return True
-    if KIND.get(k) == "tribe": return False
-    st = "奉周"
-    for y0, s, _ in ALLEG.get(k, []):
-        if y >= y0: st = s
-    return st == "奉周"
-
-
-def mask_rings(m):
-    sm = ndimage.gaussian_filter(m.astype(float), C.SMOOTH_SIGMA)
-    pad = np.pad(sm, 1)
-    rings = []
-    for cnt in measure.find_contours(pad, 0.5):
-        cnt = cnt - 1
-        pts = [(LON0 + c * RES, LAT0 + r * RES) for r, c in cnt]
-        if len(pts) < 4: continue
-        ls = LineString(pts).simplify(C.POLY_SIMPLIFY)
-        if Polygon(ls.coords).area < C.MIN_RING_AREA: continue
-        rings.append(enc_ring(list(ls.coords)))
-    return rings
-
-for (y, title, desc) in F.SNAPS:
-    own = np.array([STATE_KEYS.index(owner(s["tl"], y)) if owner(s["tl"], y) else -1 for s in seeds] + [-1])
-    omap = own[partition(y)]
-    shapes, labs = {}, {}
-    for k, key in enumerate(STATE_KEYS):
-        m = omap == k
-        if not m.any(): continue
-        sm = ndimage.gaussian_filter(m.astype(float), C.SMOOTH_SIGMA)
-        pad = np.pad(sm, 1)
-        rings = []
-        for cnt in measure.find_contours(pad, 0.5):
-            cnt = cnt - 1
-            pts = [(LON0 + c * RES, LAT0 + r * RES) for r, c in cnt]
-            if len(pts) < 4: continue
-            ls = LineString(pts).simplify(C.POLY_SIMPLIFY)
-            if Polygon(ls.coords).area < C.MIN_RING_AREA: continue
-            rings.append(enc_ring(list(ls.coords)))
-        shapes[key] = rings
-        # 注记位置：陆地上的最大连通块
-        ml = m & landmask
-        lab, n = ndimage.label(ml)
-        if n == 0: continue
-        sizes = ndimage.sum(ml, lab, range(1, n + 1))
-        order = np.argsort(-sizes)
-        L = []
-        for j in order[:3]:
-            if sizes[j] < max(40, sizes[order[0]] * 0.3) and j != order[0]: continue
-            comp = lab == j + 1
-            dt = ndimage.distance_transform_edt(np.pad(comp, 1))[1:-1, 1:-1]
-            r, c = np.unravel_index(np.argmax(dt), dt.shape)
-            L.append([round(LON0 + c * RES, 2), round(LAT0 + r * RES, 2), int(sizes[j]), round(float(dt.max()) * RES, 2)])
-        labs[key] = L
-    SN.append(dict(y=y, t=title, d=desc, s=shapes, l=labs))
-    if ALLEG is not None:                    # 周天下：王畿与奉周诸侯合成一片，取外缘
-        ks = [k for k, key in enumerate(STATE_KEYS) if under_zhou(key, y)]
-        SN[-1]["w"] = mask_rings(np.isin(omap, ks))
-    print(y, {k: len(v) for k, v in shapes.items()})
-
-# ---------- 秦郡：在秦境内按郡治就近分区 ----------
-def seed_tl_at(lon, lat):
-    r, c = to_rc(lon, lat)
-    r = min(max(int(round(r)), 0), NY - 1); c = min(max(int(round(c)), 0), NX - 1)
-    k = label[r, c]
-    return seeds[k]["tl"] if k >= 0 else [[-9999, None]]
-
-JUN = getattr(F, "JUN", [])
-QIN = STATE_KEYS.index("秦") if "秦" in STATE_KEYS else -1
-jcell = []
-for j in JUN:
-    r, c = to_rc(j[3], j[4]); jcell.append(idx[int(round(r)), int(round(c))])
-assert len(set(jcell)) == len(jcell), "郡治重格"
-jcache = {}
-for sn, (y, title, desc) in zip(SN, F.SNAPS):
-    act = tuple(k for k, j in enumerate(JUN) if j[5] <= y and owner(seed_tl_at(j[3], j[4]), y) in ("秦", "卫"))
-    own = np.array([STATE_KEYS.index(owner(s["tl"], y)) if owner(s["tl"], y) else -1 for s in seeds] + [-1])
-    qin = own[partition(y)] == QIN
-    if not act or not qin.any(): sn["j"] = {}; continue
-    if act not in jcache:
-        _, _, jsrc = dijkstra(G, indices=[jcell[k] for k in act], min_only=True, return_predecessors=True)
-        pos = {jcell[k]: k for k in act}
-        jcache[act] = np.vectorize(lambda v: pos.get(v, -1))(jsrc.reshape(NY, NX))
-    jl = jcache[act]
-    jr = {}
-    for k in act:
-        m = qin & (jl == k)
-        if m.sum() < 6: continue
-        sm = ndimage.gaussian_filter(m.astype(float), C.SMOOTH_SIGMA)
-        rings = []
-        for cnt in measure.find_contours(np.pad(sm, 1), 0.5):
-            cnt = cnt - 1
-            pts = [(LON0 + c * RES, LAT0 + r * RES) for r, c in cnt]
-            if len(pts) < 4: continue
-            ls = LineString(pts).simplify(C.POLY_SIMPLIFY)
-            if Polygon(ls.coords).area < C.MIN_RING_AREA: continue
-            rings.append(enc_ring(list(ls.coords)))
-        if rings: jr[JUN[k][0]] = rings
-    sn["j"] = jr
-    print(y, "郡", len(jr))
-
 # ---------- 河流 ----------
+ne_riv = json.load(open(NE + "ne_10m_rivers_lake_centerlines.geojson"))["features"]
 RIV = []
 for f in ne_riv:
     p = f["properties"]; nm = p.get("name")
@@ -321,31 +130,68 @@ for f in json.load(open(NE + "ne_10m_lakes.geojson"))["features"]:
 # ---------- 今省界（简化，已预先编码） ----------
 PROV = json.load(open(C.GEODATA / "prov.json", encoding="utf8"))
 
-# ---------- 点要素所在种子 ----------
-# 分区随年代可能不同（前350 起部分点退出），点要素的归属沿革按各段分区拼接
-_starts = [-9999] + sorted({s["end"] for s in seeds if s["end"] is not None})
-def seed_at(lon, lat):
-    r, c = to_rc(lon, lat)
-    r = min(max(int(round(r)), 0), NY - 1); c = min(max(int(round(c)), 0), NX - 1)
+# ---------- 点要素所落的归属点 ----------
+# 分区随年代可能不同（前350 起部分点退出，前473 起雍氏、前280 起下辨加入），点要素的归属沿革按各段拼接。各点在各段落在哪个归属点写在
+# content/links.txt（架构整理第三批起冻结，不再按旧构建的分区格子查），沿革取那个归属点在 seeds.txt 里的归属沿革
+_starts = [-9999] + sorted({s["end"] for s in seeds if s["end"] is not None} | {s["start"] for s in seeds if s["start"] is not None})
+SIDX = {s["n"]: i for i, s in enumerate(seeds)}
+assert len(SIDX) == len(seeds), "seeds.txt 里有重名的归属点"
+LINKS = {}
+for line in open(C.CONTENT / "links.txt", encoding="utf8"):
+    line = line.strip()
+    if not line or line.startswith("#"): continue
+    parts = line.split()
+    try:
+        segs = [[-9999, parts[1]]] + [[int(y), n] for y, n in (tok.split(":", 1) for tok in parts[2:])]
+    except (IndexError, ValueError):
+        sys.exit(f"content/links.txt 这一行写得不对（应为「键 归属点 [年份:归属点 …]」）：{line}")
+    if parts[0] in LINKS: sys.exit(f"content/links.txt：{parts[0]} 写了两遍")
+    ys = [y for y, _ in segs[1:]]
+    if ys != sorted(set(ys)) or any(y not in _starts[1:] for y in ys):
+        sys.exit(f"content/links.txt：{parts[0]} 的年份只能是分区换段的年份 {_starts[1:]}，且从早到晚")
+    for y, n in segs:
+        if n not in SIDX: sys.exit(f"content/links.txt：{parts[0]} 写的归属点「{n}」不在 seeds.txt 里")
+    LINKS[parts[0]] = segs
+def seed_at(key):
+    if key not in LINKS:
+        sys.exit(f"content/links.txt 里没有「{key}」：新加的点要写明落在哪个归属点")
     out = []
     for i, y0 in enumerate(_starts):
         y1 = _starts[i + 1] if i + 1 < len(_starts) else 10 ** 6
-        k = partition(y0)[r, c]
-        tl = seeds[k]["tl"] if k >= 0 else [[-9999, None]]
+        s = seeds[SIDX[owner(LINKS[key], y0)]]
+        if s["end"] is not None and y0 >= s["end"]:
+            sys.exit(f"content/links.txt：{key} 在 {y0} 年起落在「{s['n']}」，这个归属点那时已不参与分区（~{s['end']}）")
+        if s["start"] is not None and y0 < s["start"]:
+            sys.exit(f"content/links.txt：{key} 在 {y0} 年起落在「{s['n']}」，这个归属点那时还没参与分区（^{s['start']}）")
+        tl = s["tl"]
         for t, o in [[y0, owner(tl, y0)]] + [[t, o] for t, o in tl if y0 < t < y1]:
             if not out or out[-1][1] != o: out.append([t, o])
     return out
 
 def tl_str(tl): return ";".join(f"{t}:{s or ''}" for t, s in tl)
 
+# ---------- 节点 ----------
+# 只出年份、标题、概述（assemble.py 另补别名、英文）；live 是当年有疆域的国（占着参与分区的归属点），
+# 当年别名只给这些国标（原先看旧分区里这国有没有格子，两者一致）
+TERR = json.load(open(C.CONTENT / "territory.json", encoding="utf8"))["snaps"]
+if [t["y"] for t in TERR] != [y for y, *_ in F.SNAPS]:
+    sys.exit("content/territory.json 的节点与 features.py 的 SNAPS 不同：先在单仓重算，再运行 tools/territory.py")
+SN = []
+for (y, title, desc), T in zip(F.SNAPS, TERR):
+    live = sorted({owner(s["tl"], y) for s in seeds if owner(s["tl"], y) and (s["end"] is None or y < s["end"])
+                   and (s["start"] is None or y >= s["start"])})
+    SN.append(dict(y=y, t=title, d=desc, s=T["s"], l=T["l"], w=T["w"], j={}, live=live))
+
 OUT = dict(land=LAND, prov=PROV, rivers=RIV, canals=CAN, lakes=LAK, snaps=SN)
 if getattr(F, "FIRST", None) is not None: OUT["first"] = F.FIRST     # 首屏节点年份
 pts_owner = {}
 for grp in (F.CAPITALS, F.CITIES, F.PASSES, F.BATTLES, F.CULTURE, F.TOWNS):
     for it in grp:
-        pts_owner[it[0] + "@" + str(it[2])] = tl_str(seed_at(it[2], it[3]))
-for it in JUN:
-    pts_owner["郡:" + it[0]] = tl_str(seed_at(it[3], it[4]))
+        pts_owner[it[0] + "@" + str(it[2])] = tl_str(seed_at(it[0] + "@" + str(it[2])))
+for it in getattr(F, "JUN", []):
+    pts_owner["郡:" + it[0]] = tl_str(seed_at("郡:" + it[0]))
+stale = sorted(set(LINKS) - set(pts_owner))
+if stale: sys.exit("content/links.txt 里这些点已不在 features.py：" + "、".join(stale))
 OUT["own"] = pts_owner
 C.BUILD.mkdir(exist_ok=True)
 json.dump(OUT, open(C.BUILD / "geo.json", "w", encoding="utf8"), ensure_ascii=False, separators=(",", ":"))

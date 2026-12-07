@@ -16,19 +16,4 @@ NE_FILES = ["ne_10m_land", "ne_10m_minor_islands", "ne_10m_rivers_lake_centerlin
 BBOX = (96.0, 17.5, 129.0, 45.5)
 LAND_SIMPLIFY = 0.012               # 海岸线简化容差（度）
 
-# 疆域分区栅格
-RES = 0.05                          # 栅格边长（度）
-LON0, LAT0, LON1, LAT1 = 97.0, 18.0, 128.5, 44.5
-SEA_COST = 4.5                      # 跨海代价（陆地为 1）
-NOISE_SEED, NOISE_SIGMA, NOISE_AMP = 7, 6, 0.45   # 让界线略带自然弯曲
-RANGE_WIDTH = 2.2                   # 山脊阻隔带半宽（格）
-RIVER_COST = 3                      # 江、汉、漳等界河的附加代价
-
-# 疆域多边形平滑与简化
-SMOOTH_SIGMA = 1.1
-POLY_SIMPLIFY = 0.018
-MIN_RING_AREA = 0.01
-
-# 春秋、战国两图共用同一张代价栅格（山脉、界河、噪声、栅格范围），衔接处疆域才能逐像素一致。
-# build.py 每次核对；改了上面任何一项或 features.py 里的山脉、手绘界河，两图都要一起改，并更新这个值。
-COST_SHA = "d88dc63cd4db481e"
+# 疆域不在本仓算：取单仓 lidai-yutu 春秋卷统一疆域引擎的结果（content/territory.json），原来的栅格参数与代价栅格校验值 COST_SHA 2026-12 停用

@@ -41,8 +41,9 @@ def make():
             cur = None
             for y0, nm in al:
                 if sn["y"] >= y0: cur = nm
-            if cur and cur != names.get(k) and k in sn["s"]: lab[k] = cur
+            if cur and cur != names.get(k) and k in sn["live"]: lab[k] = cur
         if lab: sn["lab"] = lab
+        del sn["live"]
     I = []
     def add(**k):
         k["i"] = len(I); I.append(k); return k
