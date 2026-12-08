@@ -62,7 +62,7 @@ python run.py --open
 
 同一份输入，构建结果逐字节一致，可以用 git 追踪改动。
 
-构建完成后，把 docs/index.html 一起提交并推送到 main，线上网页会自动更新。
+构建完成后，把 docs/index.html 一起提交并推送到 sync_w_lidaiyutu 分支，线上网页会自动更新：2026-12 起 GitHub Pages 从这个分支的 /docs 发布，main 留着同步前的旧版。
 
 ---
 

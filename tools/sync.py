@@ -33,7 +33,7 @@ new = (LY / "content" / "features.py").read_text(encoding="utf8")
 def block(s, a, b):
     i, j = s.index(a), s.index(b); return s[i:j]
 colors = block(old, "# 配色：浅色 / 深色", "# ---------------- 时间节点 ----------------")
-falls = block(old, "# 年表里的灭国条目", "# ---------------- 国都 ----------------")
+falls = block(old, "# 年表里的灭国条目", "# ---------------- 国都 ----------------").rstrip("\n") + "\n"  # 去掉段尾空行，免得每同步一次多一行
 HEAD_NEW = "# 颜色不在这里定：按政权全局 ID 统一在单仓的 global/palette.toml（《规范-页面》第三节），同一政权跨卷同色。\n"
 HEAD_OLD = "# 本仓（旧版页面）由 tools/sync.py 从单仓 lidai-yutu 的春秋卷同步：除 STATE_COLORS、FALLS 两段外与单仓的这个文件相同，改内容先改单仓。\n"
 FALLS_NEW = "# 灭国表（年表的「某亡」与图例里划掉的本期新亡）在 content/falls.tsv，九卷同一写法，见 core/web/falls.py\n"

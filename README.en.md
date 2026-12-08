@@ -62,7 +62,7 @@ The base map data (`geodata/ne/`, about 23 MB) ships with the project, so it bui
 
 The same input always produces a byte-for-byte identical build, so changes can be tracked with git.
 
-When the build finishes, commit docs/index.html along with your changes and push to main; the online page updates automatically.
+When the build finishes, commit docs/index.html along with your changes and push to the sync_w_lidaiyutu branch; the online page updates automatically. Since December 2026 GitHub Pages publishes from /docs on this branch, and main keeps the version from before the sync.
 
 ---
 
